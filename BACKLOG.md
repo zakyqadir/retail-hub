@@ -14,7 +14,10 @@ Konvensi: entri `FEAT-` / `REV-` / `BUG-` ditulis **sebelum** kode, status `TODO
 - DNS (di luar repo, Cloudflare zona `mataharijakarta.cloud`):
   - CNAME `retailhub` → `zakyqadir.github.io`, **proxy OFF** saat provisioning sertifikat.
   - Wajib record eksplisit: zona punya wildcard `*` → Vercel, jadi subdomain baru nyasar ke Vercel tanpa record ini.
-- Verifikasi: DoH lookup + `curl --resolve retailhub.mataharijakarta.cloud:443:<ip>` → 200, sertifikat valid.
+- Verifikasi (5 Des 2026, 11:47 WIB): DoH CNAME → `zakyqadir.github.io.`; `curl --resolve` → **200**;
+  cert Let's Encrypt `CN=retailhub.mataharijakarta.cloud`, valid s/d 5 Mar 2027; `http://` → 301; HTTPS enforced.
+  Catatan: `PUT /pages` dengan `cname` gagal `404 The certificate does not exist yet` sampai build ulang
+  dipicu (`POST /pages/builds`) — set `https_enforced` setelah cert terbit.
 
 ## Terbuka
 
