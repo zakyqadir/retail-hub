@@ -182,20 +182,31 @@
       </div>
       <form onsubmit="handleLogin(event)" class="space-y-3">
         <div>
-          <label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Kata Sandi</label>
+          <label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">User ID</label>
           <input 
-            type="password" 
-            id="passwordInput" 
-            placeholder="admin123" 
+            type="text" 
+            id="usernameInput" 
+            placeholder="Your employee ID" 
+            autocomplete="username"
             class="w-full bg-gray-50 dark:bg-[#0B0F19] border border-gray-200 dark:border-gray-800 rounded-lg px-3 py-2 text-sm text-gray-900 dark:text-white focus:outline-none focus:border-[#EE1D23]"
             required 
             autofocus
           />
         </div>
-        <div id="loginError" class="text-xs text-red-500 hidden">Kata sandi salah.</div>
+        <div>
+          <label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Password</label>
+          <input 
+            type="password" 
+            id="passwordInput" 
+            autocomplete="current-password"
+            class="w-full bg-gray-50 dark:bg-[#0B0F19] border border-gray-200 dark:border-gray-800 rounded-lg px-3 py-2 text-sm text-gray-900 dark:text-white focus:outline-none focus:border-[#EE1D23]"
+            required 
+          />
+        </div>
+        <div id="loginError" class="text-xs text-red-500 hidden">Wrong user ID or password.</div>
         <div class="pt-2 flex justify-end gap-2">
-          <button type="button" onclick="closeLoginModal()" class="px-3 py-1.5 text-xs text-gray-500">Batal</button>
-          <button type="submit" class="px-4 py-1.5 bg-[#EE1D23] hover:bg-[#C7141A] text-white text-xs font-medium rounded-md transition">Masuk</button>
+          <button type="button" onclick="closeLoginModal()" class="px-3 py-1.5 text-xs text-gray-500">Cancel</button>
+          <button type="submit" id="loginSubmitBtn" class="px-4 py-1.5 bg-[#EE1D23] hover:bg-[#C7141A] text-white text-xs font-medium rounded-md transition">Sign in</button>
         </div>
       </form>
     </div>
@@ -276,6 +287,8 @@
   <script>
     // Realtime Cloud Google Apps Script Backend URL
     const CLOUD_SYNC_URL = 'https://script.google.com/macros/s/AKfycbwQaIiw0NuGFiQS0BxcO6EFVVX3KzMYX6r8MXRKC0BeTKpnCsFz92-1jDD8OPoYcoCQ/exec';
+    // FEAT-002: admin credentials verified server-side (Main Hub -> core_employee_master)
+    const PORTAL_ADMIN_URL = 'https://backend.mataharijakarta.cloud/hub/api/portal-admin';
 
     // Default 5 Applications
     const DEFAULT_APPS = [
@@ -370,7 +383,7 @@
         }
       }
 
-      isAdmin = (sessionStorage.getItem('retail_admin') === 'true');
+      isAdmin = false;  // FEAT-002: no silent admin restore — every click on Admin asks for credentials
       renderAdminBar();
       renderApps();
     }
@@ -489,52 +502,65 @@
       const toolbar = document.getElementById('adminToolbar');
       const btn = document.getElementById('adminHeaderBtn');
 
-      if (isAdmin) {
-        toolbar.classList.remove('hidden');
-        btn.innerHTML = `
-          <button onclick="logoutAdmin()" class="px-2.5 py-1 text-xs text-gray-500 hover:text-gray-900 dark:hover:text-white transition">
-            Keluar Admin
-          </button>
-        `;
-      } else {
-        toolbar.classList.add('hidden');
-        btn.innerHTML = `
-          <button onclick="openLoginModal()" class="px-2.5 py-1 text-xs text-gray-500 hover:text-gray-900 dark:hover:text-white transition">
-            Admin
-          </button>
-        `;
-      }
+      toolbar.classList.toggle('hidden', !isAdmin);
+      // FEAT-002: the Admin button always opens the login popup — even while admin
+      // mode is on (click = re-authenticate). Logout stays in the toolbar.
+      btn.innerHTML = `
+        <button onclick="openLoginModal()" class="px-2.5 py-1 text-xs text-gray-500 hover:text-gray-900 dark:hover:text-white transition">
+          Admin
+        </button>
+      `;
       lucide.createIcons();
     }
 
     function openLoginModal() {
       document.getElementById('loginModal').classList.remove('hidden');
+      document.getElementById('usernameInput').value = '';
       document.getElementById('passwordInput').value = '';
       document.getElementById('loginError').classList.add('hidden');
-      document.getElementById('passwordInput').focus();
+      document.getElementById('usernameInput').focus();
     }
 
     function closeLoginModal() {
       document.getElementById('loginModal').classList.add('hidden');
     }
 
-    function handleLogin(e) {
+    async function handleLogin(e) {
       e.preventDefault();
-      const pwd = document.getElementById('passwordInput').value.trim();
-      if (pwd === 'admin123') {
-        isAdmin = true;
-        sessionStorage.setItem('retail_admin', 'true');
-        closeLoginModal();
-        renderAdminBar();
-        renderApps();
-      } else {
-        document.getElementById('loginError').classList.remove('hidden');
+      const username = document.getElementById('usernameInput').value.trim();
+      const pwd = document.getElementById('passwordInput').value;
+      const btn = document.getElementById('loginSubmitBtn');
+      const showError = () => document.getElementById('loginError').classList.remove('hidden');
+      btn.disabled = true;
+      btn.textContent = 'Checking…';
+      try {
+        const res = await fetch(PORTAL_ADMIN_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, password: pwd })
+        });
+        const data = await res.json();
+        if (data && data.ok) {
+          isAdmin = true;
+          closeLoginModal();
+          renderAdminBar();
+          renderApps();
+          showToast('Admin mode enabled');
+        } else {
+          showError();
+        }
+      } catch (err) {
+        console.error('Admin verify failed:', err);
+        showError();
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Sign in';
+        document.getElementById('passwordInput').value = '';
       }
     }
 
     function logoutAdmin() {
       isAdmin = false;
-      sessionStorage.removeItem('retail_admin');
       renderAdminBar();
       renderApps();
     }
