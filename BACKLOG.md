@@ -46,6 +46,23 @@ Konvensi: entri `FEAT-` / `REV-` / `BUG-` ditulis **sebelum** kode, status `TODO
   - Jalur sukses login admin nyata = uji user sendiri (password m223247 tidak lewat agent).
     Catatan: uji E2E memakai 2 slot throttle `MAX_PER_NIK=8/10 mnt` untuk M223247.
 
+### FEAT-003 — Opsi kartu Active/Inactive (DONE)
+
+- Permintaan user (18 Des 2026): kartu aplikasi punya opsi status Active/Inactive;
+  yang Inactive tetap tampil di portal tapi tidak bisa diklik.
+- Perubahan `index.html`:
+  - Modal Tambah/Ubah: select Status (Active/Inactive, default Active).
+  - `renderApps()`: inactive → kartu sedikit redup + pill "Inactive", tombol
+    "Buka Aplikasi" diganti span disabled (tanpa href, cursor-not-allowed);
+    tombol admin (geser/edit/hapus) tetap jalan; pencarian tetap menemukan kartu.
+  - Nilai lama `"Aktif"` dianggap Active; status ikut tersimpan ke localStorage
+    + payload GAS (backend passthrough, tanpa perubahan).
+- Verifikasi (18 Des 2026, Playwright lokal via http.server, fetch POST di-stub — GAS produksi
+  tidak ditimpa): 16/16 PASS — legacy `"Aktif"` tetap ada link; kartu inactive tampil (redup +
+  pill), tanpa `a[href]`, chip `aria-disabled` ditolak Playwright sbg "not enabled" dan
+  force-click tidak navigasi; pencarian tetap menemukannya; modal menampilkan `inactive`,
+  save → payload modules[].status benar + localStorage; 0 error JS.
+
 ## Terbuka
 
 - ~~Gerbang password `admin123` di-hardcode~~ digantikan FEAT-002. Kalau portal memuat link internal
